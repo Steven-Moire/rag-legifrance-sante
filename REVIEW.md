@@ -2,7 +2,9 @@
 
 Revue faite sur la copie locale du code, sans accès au dépôt GitHub ni test dans Safari/Firefox/mobile. Chaque point
 est classé : **P1** à corriger avant d'exposer quoi que ce soit, **P2** bonne pratique à faire, **P3** amélioration.
-Rien de ceci n'a été corrigé, sauf mention contraire.
+Rien de ceci n'a été corrigé, sauf mention contraire (✅ avec le commit).
+
+**Trouvé au test dans un navigateur (Edge 159, 22/12/2026), absent de la revue initiale :** le mode sémantique et le mode hybride ne marchaient dans aucun navigateur (`transformers.web.min.js` garde des imports nus pour bundler). Corrigé (`41e0207`). Le script de thème en ligne était bloqué par la CSP : corrigé sans `unsafe-inline` (`ed90f60`).
 
 ## Architecture
 - **Choix actuel (fait) :** la démo publique est 100 % statique (GitHub Pages) et la recherche tourne dans le navigateur. Aucun serveur, aucune clé, aucun coût, rien à attaquer.
@@ -12,7 +14,7 @@ Rien de ceci n'a été corrigé, sauf mention contraire.
 
 ## Back (FastAPI, `rag/`)
 - **P1** `/ask` sans authentification ni limitation de débit : si le service est exposé, n'importe qui consomme ta clé LLM. Ajouter auth (clé d'API en en-tête) + rate limit (slowapi ou en amont) avant tout déploiement.
-- **P1** Entrées non bornées : `k` n'a pas de borne (mettre 1 à 20), `question` n'a pas de longueur maximale (ex. 500 caractères) dans `Ask`.
+- **P1 ✅ fait (`7da86e1`)** Entrées non bornées : `question` 1 à 500 caractères (espaces retirés), `k` de 1 à 20, sinon 422. Testé (`tests/test_api.py`).
 - **P2** `get_collection()` est appelé à chaque requête : ouvrir le client Chroma une seule fois (lifespan FastAPI).
 - **P2** Aucune gestion d'erreur autour de l'appel LLM (timeout, quota, réponse vide) : try/except, timeout explicite, message générique côté client, pas de trace renvoyée.
 - **P2** Injection de prompt : la question de l'utilisateur est dans le prompt. L'outil `get_article` est en lecture seule sur un corpus public, donc l'impact est faible, mais garder la limite de 3 tours, ne jamais ajouter d'outil qui écrit ou qui appelle le réseau, et ne jamais loguer ni exécuter la sortie du modèle.
@@ -21,9 +23,9 @@ Rien de ceci n'a été corrigé, sauf mention contraire.
 - **P3** Tests manquants pour `api.py`, `generate.py` (client LLM simulé), `retrieve.py` (petit magasin Chroma en mémoire avec faux embedder).
 
 ## Chaîne d'approvisionnement
-- **P1** `ingest.download` télécharge le parquet depuis Hugging Face sans révision figée ni somme de contrôle : figer la révision (SHA du commit du jeu de données) et vérifier un SHA-256.
+- **P1 ✅ fait (`903d36b`)** Révision du jeu de données figée (`579a5ce`, 11/07/2025) et SHA-256 du parquet vérifié, y compris pour un fichier déjà en cache. Vérifié : cette révision redonne exactement les 818 chunks de la base Chroma et de `docs/data/chunks.json`.
 - **P2** `requirements.txt` non figé : générer un fichier verrouillé (`pip-compile` ou `uv lock`), ajouter `pip-audit` et Dependabot.
-- **P2** Docker : tourne en root, pas de `HEALTHCHECK`, image jamais construite, ni la base ni le modèle n'y sont. Utilisateur non root, volume pour `data/chroma`, modèle téléchargé au premier lancement ou cuit dans l'image.
+- **P2 (non-root ✅ fait, `9364552`)** Docker : tournait en root, pas de `HEALTHCHECK`, image jamais construite, ni la base ni le modèle n'y sont. Utilisateur non root, volume pour `data/chroma`, modèle téléchargé au premier lancement ou cuit dans l'image.
 - **P2** Licence : le jeu de données est une copie tierce de Légifrance (Licence Ouverte). Citer la source et la date dans le README (c'est fait), vérifier la licence du dépôt source avant de republier les textes dans `docs/data/chunks.json`.
 
 ## Front (`docs/`)
