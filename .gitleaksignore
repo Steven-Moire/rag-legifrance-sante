@@ -1,0 +1,11 @@
+# Gitleaks false positives, ignored by fingerprint (commit:file:rule:line), never by
+# rule or whole file, so a real secret added later at the same place is still caught.
+# One line = one reviewed finding (Atlas convention). Fingerprints carry commit SHAs:
+# merge PRs with a merge commit (no squash, no rebase) or refresh this list.
+#
+# Documentation example key "sk_live_abc123" in an HTTP block (ECC skill). Reviewed 2026-12-22.
+32a3b5ad586eebaef12048bee5fe1e807fe25e0e:.claude/skills/api-design/SKILL.md:generic-api-key:306
+# Minified transformers.js 3.8.1 (identical to npm, SHA-256 checked): tokenizer code
+# "this.vocab=new ...", not a key. Reviewed 2026-12-22.
+3ee2bc9935a4e7d36ef9881641531b337f70c518:docs/vendor/transformers.web.min.js:generic-api-key:1
+41e0207c154f4cd1bfdbb14921cb62caaa3b441a:docs/vendor/transformers.min.js:generic-api-key:1
