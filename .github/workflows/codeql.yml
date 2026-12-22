@@ -1,0 +1,45 @@
+name: CodeQL
+
+# From the author's Atlas boilerplate. Code scanning is free on a public repository.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    # Weekly, to catch newly disclosed patterns even when nothing changed.
+    - cron: "23 4 * * 1"
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: ["python", "javascript"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@faaca9a8f6edddba5725ffe5adefdab6669a2eca  # v3.38.0
+        with:
+          languages: ${{ matrix.language }}
+          # Vendored, minified third-party bundle (transformers.js, verified by SHA-256).
+          config: |
+            paths-ignore:
+              - docs/vendor
+
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@faaca9a8f6edddba5725ffe5adefdab6669a2eca  # v3.38.0
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@faaca9a8f6edddba5725ffe5adefdab6669a2eca  # v3.38.0
+        with:
+          category: "/language:${{ matrix.language }}"
