@@ -10,6 +10,10 @@ COLLECTION = "legifrance"
 # Corpus: one Légifrance code, as an open dataset on Hugging Face (see data/SOURCES.md).
 # To switch code, change CODE_DATASET and ARTICLE_PREFIX_RE (regex on the article number).
 CODE_DATASET = os.getenv("RAG_CODE_DATASET", "louisbrulenaudet/code-sante-publique")
+# Pinned snapshot: dataset commit of 2025-07-11 and SHA-256 of its parquet file. The download is refused if
+# the bytes differ. When switching dataset, set both (or RAG_DATASET_SHA256="" to skip the check, not advised).
+DATASET_REVISION = os.getenv("RAG_DATASET_REVISION", "579a5cec0eca54c93ae054fd9c68b9b4cf477b20")
+DATASET_SHA256 = os.getenv("RAG_DATASET_SHA256", "13117cf8c6d9cd8aa47523530bea738a596cde71c97c34830d93a85f01fbe127")
 CODE_NAME = os.getenv("RAG_CODE_NAME", "Code de la santé publique")
 ARTICLE_PREFIX_RE = os.getenv("RAG_ARTICLE_RE", r"^[LRD]5")   # Cinquième partie : produits de santé (médicaments)
 

@@ -1,5 +1,5 @@
 """python -m rag.ingest : download the code (parquet), keep articles in force, chunk, embed, store."""
-import re
+import hashlib
 import urllib.request
 
 import pandas as pd
@@ -10,12 +10,29 @@ from .embedder import get_embedder
 from .store import add_chunks, get_collection
 
 
-def download(dataset: str = config.CODE_DATASET):
+def sha256(path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def download(dataset: str = config.CODE_DATASET, revision: str = config.DATASET_REVISION,
+             expected_sha256: str = config.DATASET_SHA256):
+    """Download the parquet of a pinned dataset revision and check its SHA-256 (also for a cached file)."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    dest = config.DATA_DIR / (dataset.split("/")[-1] + ".parquet")
+    dest = config.DATA_DIR / f"{dataset.split('/')[-1]}-{revision[:7]}.parquet"
     if not dest.exists():
-        url = f"https://huggingface.co/datasets/{dataset}/resolve/main/data/train-00000-of-00001.parquet"
-        urllib.request.urlretrieve(url, dest)
+        url = f"https://huggingface.co/datasets/{dataset}/resolve/{revision}/data/train-00000-of-00001.parquet"
+        tmp = dest.with_suffix(".part")
+        urllib.request.urlretrieve(url, tmp)
+        tmp.replace(dest)
+    if expected_sha256:
+        got = sha256(dest)
+        if got != expected_sha256:
+            dest.unlink()
+            raise RuntimeError(f"SHA-256 mismatch for {dataset}@{revision}: got {got}, expected {expected_sha256}")
     return dest
 
 
