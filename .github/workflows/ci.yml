@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   # ── Services (from Atlas templates): ruff, format, mypy strict, bandit, coverage >= 70 ──
+  # ask (microservice) keeps runtime deps out of dev-requirements, as in Atlas: install both.
   quality:
     name: "Lint + test (${{ matrix.service.id }})"
     runs-on: ubuntu-latest
@@ -23,10 +24,10 @@ jobs:
       fail-fast: false
       matrix:
         service:
-          - { id: retrieval,   path: services/retrieval,   python: "3.12" }
-          - { id: ask,         path: services/ask,         python: "3.11" }
-          - { id: llm-gateway, path: services/llm-gateway, python: "3.12" }
-          - { id: review,      path: services/review,      python: "3.11" }
+          - { id: retrieval,   path: services/retrieval,   python: "3.12", reqs: "-r services/retrieval/dev-requirements.txt" }
+          - { id: ask,         path: services/ask,         python: "3.11", reqs: "-r services/ask/requirements.txt -r services/ask/dev-requirements.txt" }
+          - { id: llm-gateway, path: services/llm-gateway, python: "3.12", reqs: "-r services/llm-gateway/dev-requirements.txt" }
+          - { id: review,      path: services/review,      python: "3.11", reqs: "-r services/review/dev-requirements.txt" }
     permissions:
       contents: read
     steps:
@@ -41,7 +42,7 @@ jobs:
           cache-dependency-path: ${{ matrix.service.path }}/dev-requirements.txt
 
       - name: Install dependencies (hashed lock, wheels only)
-        run: pip install -q --only-binary=":all:" --require-hashes -r ${{ matrix.service.path }}/dev-requirements.txt
+        run: pip install -q --only-binary=":all:" --require-hashes ${{ matrix.service.reqs }}
 
       - name: Ruff check
         run: ruff check ${{ matrix.service.path }}/src
