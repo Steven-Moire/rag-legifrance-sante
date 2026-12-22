@@ -1,0 +1,94 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(rm -rf /)",
+      "Bash(rm -rf ~*)",
+      "Bash(sudo *)",
+      "Bash(chmod 777 *)",
+      "Bash(chmod -R 777 *)",
+      "Bash(ssh *)",
+      "Bash(* of=/dev/*)",
+      "Bash(* > /dev/sd*)",
+      "PowerShell(git push --force*)",
+      "PowerShell(git push -f*)",
+      "PowerShell(git push * --force*)",
+      "PowerShell(git push * -f*)",
+      "PowerShell(ssh *)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(git pull*)",
+      "Bash(git merge*)",
+      "Bash(git reset*)",
+      "Bash(git rebase*)",
+      "Bash(git rm*)",
+      "PowerShell(git push*)",
+      "PowerShell(git pull*)",
+      "PowerShell(git merge*)",
+      "PowerShell(git reset*)",
+      "PowerShell(git rebase*)",
+      "PowerShell(git rm*)",
+      "Edit(.env)",
+      "Write(.env)"
+    ]
+  },
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/context-budget.js",
+            "timeout": 10
+          }
+        ],
+        "description": "À chaque palier de contexte (RATIO × contexte de départ, défaut 3, plancher 100 k) : Claude prévient et pèse continuer ici ou repartir en conversations dédiées, chiffres à l'appui",
+        "id": "prompt:context-budget"
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/py-lint-guard.js",
+            "timeout": 30
+          }
+        ],
+        "description": "ruff check + ruff format --check du .py modifié sous templates/ (ruff du venv du template, sinon d'un autre template, sinon PATH ; absent → prévenu une fois par session) ; renvoie les problèmes à Claude, non bloquant",
+        "id": "post:edit-write:py-lint-guard"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/py-naming-guard.js",
+            "timeout": 5
+          }
+        ],
+        "description": "Warn when a new .py file in a service directory doesn't follow the type-based naming convention (_router, _service, _utils, _constants, _config, test_, main, conftest, __init__)",
+        "id": "pre:write:py-naming-guard"
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node .claude/hooks/client-residue-guard.js",
+            "timeout": 10
+          }
+        ],
+        "description": "Block git commit/push when the outgoing diff contains a term from ~/.claude or .claude/known-sensitive-terms.json (client/project residue; zones in .claude/rules/common/security.md)",
+        "id": "pre:bash:client-residue-guard"
+      }
+    ]
+  }
+}

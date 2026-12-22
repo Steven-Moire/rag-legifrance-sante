@@ -1,0 +1,4 @@
+{
+  "_comment": "Termes confidentiels du projet EN COURS (client, projet, dataset) — vide dans atlas lui-même. Les termes de tous les clients passés vivent dans ~/.claude/known-sensitive-terms.json, sur la machine, jamais dans un repo : une liste commitée ici partirait dans chaque clone. Le hook .claude/hooks/client-residue-guard.js et ecc-export lisent les deux listes fusionnées (comparaison insensible à la casse, mot entier). Cf. .claude/rules/common/security.md § Résidus client.",
+  "terms": []
+}
