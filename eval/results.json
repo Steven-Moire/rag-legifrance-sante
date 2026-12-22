@@ -1,0 +1,61 @@
+{
+  "metrics": {
+    "recall@1": 0.39285714285714285,
+    "recall@3": 0.6428571428571429,
+    "recall@5": 0.7857142857142857,
+    "mrr": 0.5261904761904762,
+    "n_questions": 28
+  },
+  "misses": [
+    {
+      "q": "Qu'est-ce qu'un médicament à usage humain au sens du code ?",
+      "expected": "L5111-1",
+      "rank": null
+    },
+    {
+      "q": "Qu'appelle-t-on une préparation magistrale ?",
+      "expected": "L5121-1",
+      "rank": 5
+    },
+    {
+      "q": "Qu'est-ce qu'un médicament générique ?",
+      "expected": "L5121-1",
+      "rank": null
+    },
+    {
+      "q": "Quelle autorisation faut-il pour commercialiser une spécialité pharmaceutique fabriquée industriellement ?",
+      "expected": "L5121-8",
+      "rank": null
+    },
+    {
+      "q": "Dans quels cas l'autorisation de mise sur le marché est-elle refusée ?",
+      "expected": "L5121-9",
+      "rank": 5
+    },
+    {
+      "q": "Quelles modalités d'application sont fixées par décret pour les exonérations d'études de biodisponibilité des génériques ?",
+      "expected": "L5121-20",
+      "rank": null
+    },
+    {
+      "q": "À quelles conditions peut-on faire de la publicité auprès du public pour un médicament ?",
+      "expected": "L5122-6",
+      "rank": 4
+    },
+    {
+      "q": "Qu'est-ce qu'une officine de pharmacie ?",
+      "expected": "L5125-1",
+      "rank": null
+    },
+    {
+      "q": "Le pharmacien peut-il délivrer un autre médicament que celui prescrit ?",
+      "expected": "L5125-23",
+      "rank": 4
+    },
+    {
+      "q": "Quel est le statut juridique de l'ANSM et quelles sont ses missions ?",
+      "expected": "L5311-1",
+      "rank": null
+    }
+  ]
+}

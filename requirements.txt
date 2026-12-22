@@ -1,0 +1,10 @@
+chromadb>=0.5
+sentence-transformers>=3.0
+pandas>=2.0
+pyarrow>=14
+fastapi>=0.110
+uvicorn>=0.29
+anthropic>=2.24   # fallbacks + output_config checked against 2.24.0
+numpy
+pytest
+httpx

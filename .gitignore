@@ -1,0 +1,7 @@
+data/chroma/
+data/hf/
+data/*.parquet
+__pycache__/
+.venv/
+.pytest_cache/
+.env
