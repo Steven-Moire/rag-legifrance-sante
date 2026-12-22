@@ -119,5 +119,5 @@ $("lang").onclick = () => setLang(state.lang === "fr" ? "en" : "fr");
 $("form").onsubmit = e => { e.preventDefault(); run(); };
 // Shareable link: ?q=...&mode=kw|sem|hyb runs the search on load.
 { const p = new URLSearchParams(location.search), q = p.get("q"), m = p.get("mode");
-  if (m && document.querySelector(`input[name="mode"][value="${m}"]`)) document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
+  if (["kw", "sem", "hyb"].includes(m)) document.querySelector(`input[name="mode"][value="${m}"]`).checked = true;
   if (q) { $("q").value = q.slice(0, 300); run(); } }
