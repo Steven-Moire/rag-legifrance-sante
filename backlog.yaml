@@ -1,0 +1,70 @@
+# Backlog — source of truth for /monday. Format of Atlas templates/dashboard/backlog.yaml.
+sprints:
+  - id: sprint-1
+    name: "Sprint 1 — Atlas foundation"
+    status: in_progress   # not_started | in_progress | completed | blocked
+    points: 13
+    stories:
+      - id: US-01
+        title: "Project CLAUDE.md, .claude harness trimmed (start-project 4b), licences"
+        points: 3
+        done: true
+      - id: US-02
+        title: "4 Atlas templates under services/ with their tests green"
+        points: 5
+        done: true
+      - id: US-03
+        title: "Atlas CI: quality matrix, harness, k8s-validate, gitleaks, CodeQL, Pages"
+        points: 5
+        done: false
+  - id: sprint-2
+    name: "Sprint 2 — Retrieval on services/retrieval + Qdrant"
+    status: not_started
+    points: 13
+    stories:
+      - id: US-04
+        title: "Ingestion: pinned parquet (revision + SHA-256) to article texts for retrieval"
+        points: 5
+        done: false
+      - id: US-05
+        title: "Passages in Qdrant (portable binary here, docker compose elsewhere)"
+        points: 3
+        done: false
+      - id: US-06
+        title: "Re-run the 28-question evaluation over HTTP, publish new numbers"
+        points: 5
+        done: false
+  - id: sprint-3
+    name: "Sprint 3 — /v1/ask, review, BM25"
+    status: not_started
+    points: 13
+    stories:
+      - id: US-07
+        title: "services/ask: /v1/ask with hybrid search (BM25 fixed: zero scores, article numbers)"
+        points: 5
+        done: false
+      - id: US-08
+        title: "services/review: review queue for the 28 questions"
+        points: 5
+        done: false
+      - id: US-09
+        title: "Before/after measurements, README matches the numbers"
+        points: 3
+        done: false
+  - id: sprint-4
+    name: "Sprint 4 — Helm, monitoring, README, merge"
+    status: not_started
+    points: 8
+    stories:
+      - id: US-10
+        title: "One values file per service validated in CI (no cluster: say so)"
+        points: 3
+        done: false
+      - id: US-11
+        title: "Local Prometheus/Grafana scraping the services"
+        points: 2
+        done: false
+      - id: US-12
+        title: "README readable in 30 s, remove legacy rag/, merge with the author's approval"
+        points: 3
+        done: false
