@@ -39,7 +39,9 @@ async function loadModel() {
   if (state.extractor) return state.extractor;
   if (!state.loadingModel) {
     state.loadingModel = (async () => {
-      const { pipeline, env } = await import("./vendor/transformers.web.min.js");
+      // transformers.min.js is the self-contained browser build (onnxruntime-web bundled). The .web build
+      // keeps bare imports ("onnxruntime-common") meant for bundlers and fails in a browser.
+      const { pipeline, env } = await import("./vendor/transformers.min.js");
       env.allowLocalModels = false;
       return pipeline("feature-extraction", "Xenova/multilingual-e5-small", {
         dtype: "q8",
@@ -49,7 +51,7 @@ async function loadModel() {
     })();
   }
   try { state.extractor = await state.loadingModel; $("status").textContent = T[state.lang].model_ready; return state.extractor; }
-  catch (e) { state.loadingModel = null; $("status").textContent = T[state.lang].model_fail; throw e; }
+  catch (e) { state.loadingModel = null; console.error("model load failed:", e); $("status").textContent = T[state.lang].model_fail; throw e; }
 }
 
 /* ---------- search ---------- */
@@ -81,7 +83,10 @@ async function run() {
   const mode = document.querySelector('input[name="mode"]:checked').value;
   $("go").disabled = true;
   try { state.results = await search(q, mode); renderResults(); }
-  catch (e) { /* model failure already reported in #status */ }
+  catch (e) {
+    // The model failed (reported in #status): show keyword results for THIS question, never the previous ones.
+    try { state.results = await search(q, "kw"); renderResults(); } catch { state.results = []; renderResults(); }
+  }
   finally { $("go").disabled = false; }
 }
 
