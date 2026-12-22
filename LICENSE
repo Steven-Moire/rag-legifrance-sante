@@ -1,3 +1,9 @@
+Scope: this license covers the project's own code and the service templates
+under services/, charts/ and monitoring/ (from the author's Atlas boilerplate).
+The Claude Code harness (.claude/, contexts/, mcp-configs/, scripts/ci/*.js)
+is third-party work under its own MIT license: see LICENSES/ECC-MIT.txt.
+The vendored transformers.js keeps its license in docs/vendor/.
+
 MIT License
 
 Copyright (c) 2026 Steven Moire
