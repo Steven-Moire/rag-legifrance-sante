@@ -1,0 +1,4 @@
+# État d'authentification écrit au runtime par auth/auth_service.py
+# (AUTH_STATE_DIR par défaut) : users.json (hashs de mots de passe) +
+# security.log (IPs, tentatives de connexion). Jamais commité.
+/auth/

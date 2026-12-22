@@ -1,0 +1,80 @@
+# Qdrant pour /v1/passages/* — EXEMPLE, jamais appliqué automatiquement (suffixe
+# .example, hors glob *.yaml du job CI k8s-validate — même convention que
+# servicemonitor.yaml.example). Renommer en .yaml et adapter (taille du volume,
+# StorageClass, API key) si le projet utilise Qdrant ; puis définir
+# QDRANT_URL=http://qdrant:6333 dans l'env de ml-inference-service.
+#
+# Une seule réplique : suffisant pour un template ; Qdrant distribué (cluster)
+# demande une configuration dédiée, hors périmètre.
+apiVersion: v1
+kind: Service
+metadata:
+  name: qdrant
+  labels:
+    app: qdrant
+spec:
+  selector:
+    app: qdrant
+  ports:
+    - name: http
+      port: 6333
+      targetPort: 6333
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: qdrant
+  labels:
+    app: qdrant
+spec:
+  serviceName: qdrant
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qdrant
+  template:
+    metadata:
+      labels:
+        app: qdrant
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: qdrant
+          image: qdrant/qdrant:v1.19.2
+          ports:
+            - containerPort: 6333
+          # Clé d'API depuis un Secret (à créer) — l'API n'est pas authentifiée sinon.
+          env:
+            - name: QDRANT__SERVICE__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: qdrant-api-key
+                  key: api-key
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 6333
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              memory: 2Gi
+          volumeMounts:
+            - name: storage
+              mountPath: /qdrant/storage
+  volumeClaimTemplates:
+    - metadata:
+        name: storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

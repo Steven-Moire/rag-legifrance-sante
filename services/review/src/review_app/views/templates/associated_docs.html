@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Associated Docs — Review App{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+  <h1 style="font-size:15px;color:#a78bfa">Associated Documents</h1>
+  <a class="btn" href="/v1/associated-docs/export/pdf">Export PDF</a>
+</div>
+<div id="graph-body" style="font-size:13px;color:#8892a4">Loading…</div>
+
+<script>
+async function loadGraph() {
+  const resp = await fetch('/v1/associated-docs/graph');
+  const data = await resp.json();
+  const body = document.getElementById('graph-body');
+  if (!data.available) {
+    body.innerHTML = `<p style="color:#e74c3c">Data service unavailable — set DATA_SERVICE_URL and build the cross-reference graph there first.</p>`;
+    return;
+  }
+  const stats = data.stats || {};
+  const nodes = (data.nodes || []).map(n => `
+    <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:12px;margin-bottom:8px">
+      <b>${escHtml(n.id)}</b> — ${escHtml(n.titre || '')} <span style="color:#8892a4;font-size:11px">(${escHtml(n.status)})</span>
+    </div>`).join('');
+  body.innerHTML = `<p>${stats.total || 0} documents — ${stats.n_linked || 0} linked, ${stats.n_isolated || 0} isolated</p>${nodes}`;
+}
+loadGraph();
+</script>
+{% endblock %}

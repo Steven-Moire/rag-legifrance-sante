@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Clustering — Review App{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+  <h1 style="font-size:15px;color:#a78bfa">Clustering</h1>
+  <a class="btn" href="/v1/clustering/export/csv">Export CSV</a>
+</div>
+<div id="clustering-body" style="font-size:13px;color:#8892a4">Loading…</div>
+
+<script>
+async function loadClustering() {
+  const resp = await fetch('/v1/clustering/data/result');
+  const data = await resp.json();
+  const body = document.getElementById('clustering-body');
+  if (!data.available) {
+    body.innerHTML = `<p style="color:#e74c3c">Embedding service unavailable — set EMBEDDING_SERVICE_URL and run a clustering build there first.</p>`;
+    return;
+  }
+  const clusters = (data.clusters || []).map(c => `
+    <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px;margin-bottom:10px">
+      <b>${escHtml(c.label)}</b> — ${c.doc_count} docs, coherence ${Math.round((c.coherence_score || 0) * 100)}%
+      <div style="font-size:11px;color:#8892a4;margin-top:6px">${(c.docs || []).map(escHtml).join(', ')}</div>
+    </div>`).join('');
+  body.innerHTML = `<p>${data.n_clusters} clusters, ${data.n_noise} noise docs — last run ${escHtml(data.built_at || '—')}</p>${clusters}`;
+}
+loadClustering();
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+# sentence-transformers / umap-learn / scikit-learn exclus volontairement :
+# mockés dans les tests, sentence-transformers tire torch (~800 MB).
+# Installation locale complète : pip install -r requirements.txt -e ".[inference,clustering]"
+-r requirements.in
+pytest
+pytest-cov
+pytest-asyncio
+httpx
+ruff
+mypy
+bandit[toml]
+pip-audit
+# colorama : dépendance win32 de pytest/bandit, écartée par une résolution sous
+# Linux. Explicite ici pour que ce lock reste installable sous Windows.
+colorama>=0.4.6

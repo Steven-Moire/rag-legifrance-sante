@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+prometheus-fastapi-instrumentator
+httpx
+anthropic==1.13.0
+# uvloop : dépendance POSIX-only de uvicorn[standard], déclarée ici avec son
+# marqueur pour que pip-compile (lancé sous Linux) le conserve dans le lock —
+# sans ça, les locks ne s'installent pas sous Windows (pas de wheel uvloop).
+uvloop; sys_platform != "win32"

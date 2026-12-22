@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Review Queue — Review App{% endblock %}
+{% block content %}
+<div style="display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap">
+  <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+    <div style="font-size:20px;font-weight:700">{{ kpis.total }}</div>
+    <div style="font-size:11px;color:#8892a4">Total</div>
+  </div>
+  <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+    <div style="font-size:20px;font-weight:700;color:#f39c12">{{ kpis.en_attente }}</div>
+    <div style="font-size:11px;color:#8892a4">Pending</div>
+  </div>
+  <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+    <div style="font-size:20px;font-weight:700;color:#27ae60">{{ kpis.acceptees }}</div>
+    <div style="font-size:11px;color:#8892a4">Accepted</div>
+  </div>
+  <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+    <div style="font-size:20px;font-weight:700;color:#e74c3c">{{ kpis.refusees }}</div>
+    <div style="font-size:11px;color:#8892a4">Rejected</div>
+  </div>
+  <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+    <div style="font-size:20px;font-weight:700">{{ kpis.progression }}%</div>
+    <div style="font-size:11px;color:#8892a4">Progress</div>
+  </div>
+</div>
+
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+  <thead>
+    <tr style="text-align:left;color:#8892a4;font-size:11px;text-transform:uppercase">
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Item</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Status</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Score</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Actions</th>
+    </tr>
+  </thead>
+  <tbody id="items-body">
+    {% for item in items %}
+    <tr data-id="{{ item.item_id }}" style="border-bottom:1px solid #1c2333">
+      <td style="padding:8px">{{ item.label_a }} ↔ {{ item.label_b }}</td>
+      <td style="padding:8px">{{ item.statut }}</td>
+      <td style="padding:8px">{{ (item.score * 100) | round(1) if item.score else "—" }}%</td>
+      <td style="padding:8px">
+        <button class="btn" onclick="decide('{{ item.item_id }}','approve')">Approve</button>
+        <button class="btn btn-danger" onclick="decide('{{ item.item_id }}','reject')">Reject</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<script>
+async function decide(itemId, action) {
+  let commentaire = "";
+  if (action === "reject") {
+    commentaire = prompt("Reason (min. 20 characters, required):") || "";
+    if (commentaire.length < 20) { alert("Comment too short."); return; }
+  }
+  const resp = await fetch(`/v1/recommendations/${itemId}/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ commentaire }),
+  });
+  if (resp.ok) { location.reload(); } else { alert("Action failed."); }
+}
+</script>
+{% endblock %}

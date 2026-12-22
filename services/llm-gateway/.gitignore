@@ -1,0 +1,26 @@
+# Environnement virtuel — chaque service a le sien
+.venv/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+reports/
+
+# Env — ne jamais commiter les vraies valeurs
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Docker
+*.log

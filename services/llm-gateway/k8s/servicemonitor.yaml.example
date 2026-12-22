@@ -1,0 +1,23 @@
+# EXEMPLE — nécessite Prometheus Operator installé sur le cluster cible.
+# Non appliqué par défaut, non référencé par charts/generic-service, non
+# validé par kubeconform en CI (CRD hors schéma k8s standard, exclu du glob
+# *.yaml du job k8s-validate par le suffixe .example) — voir CLAUDE.md
+# racine § Monitoring (local) / Décisions en attente.
+#
+# Si le cluster cible a Prometheus Operator :
+#   cp servicemonitor.yaml.example servicemonitor.yaml
+#   kubectl apply -f servicemonitor.yaml
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: llm-gateway
+  labels:
+    app.kubernetes.io/name: llm-gateway
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: llm-gateway
+  endpoints:
+    - port: http
+      path: /v1/metrics
+      interval: 30s

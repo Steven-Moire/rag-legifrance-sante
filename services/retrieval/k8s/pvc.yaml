@@ -1,0 +1,31 @@
+# storageClassName volontairement vide — dépend du cluster cible (ex. efs-sc
+# sur AWS EFS dans l'export source, gp3/standard-rwo ailleurs). Renseigner
+# avant apply, ou supprimer la ligne pour utiliser la storageClass par défaut
+# du cluster si elle convient.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ml-inference-service-data
+  labels:
+    app.kubernetes.io/name: ml-inference-service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ml-inference-service-hf-cache
+  labels:
+    app.kubernetes.io/name: ml-inference-service
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ""
+  resources:
+    requests:
+      storage: 5Gi

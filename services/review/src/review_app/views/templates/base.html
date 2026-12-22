@@ -1,0 +1,55 @@
+{# Layout de base — thème sombre générique, aucune dépendance CDN externe. #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>{% block title %}Review App{% endblock %}</title>
+<style>
+:root{--bg:#0f1117;--surface:#161b27;--border:#2a3040;--text:#e2e8f0;
+      --muted:#8892a4;--accent:#7c3aed;--accent-light:#a78bfa;
+      --success:#27ae60;--danger:#e74c3c;--warning:#f39c12}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text)}
+a{color:var(--accent-light)}
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 20px;
+        background:var(--surface);border-bottom:1px solid var(--border)}
+.topbar b{color:var(--accent-light)}
+.topbar .spacer{flex:1}
+.btn{font-size:12px;padding:6px 14px;border-radius:6px;border:1px solid var(--border);
+     background:var(--surface);color:var(--text);cursor:pointer;text-decoration:none}
+.btn:hover{border-color:var(--accent)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-danger{background:var(--danger);border-color:var(--danger);color:#fff}
+main{padding:24px}
+</style>
+<script>
+/* Échappement HTML partagé — appeler avant toute interpolation de donnée
+   dynamique dans innerHTML. Jinja2 autoescape déjà les expressions rendues
+   côté serveur ; ceci couvre le rendu côté client (innerHTML), jamais
+   d'injection brute. */
+function escHtml(s) {
+  return String(s ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+</script>
+{% block head %}{% endblock %}
+</head>
+<body>
+{% if user %}
+<nav class="topbar">
+  <b>Review App</b>
+  <a class="btn" href="/review">Review Queue</a>
+  <a class="btn" href="/audit-trail">Audit Trail</a>
+  <a class="btn" href="/clustering">Clustering</a>
+  <a class="btn" href="/associated-docs">Associated Docs</a>
+  <span class="spacer"></span>
+  <span style="font-size:12px;color:var(--muted)">{{ user.display_name }} ({{ user.role }})</span>
+  <a class="btn" href="/logout">Logout</a>
+</nav>
+{% endif %}
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

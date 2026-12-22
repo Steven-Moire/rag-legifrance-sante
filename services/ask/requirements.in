@@ -1,0 +1,11 @@
+asyncpg>=0.31.0
+fastapi>=0.141.0
+httpx>=0.27.0
+prometheus-fastapi-instrumentator>=7.0.0
+pydantic-settings>=2.15.0
+sqlalchemy[asyncio]>=2.0.52
+uvicorn[standard]>=0.52.0
+# uvloop : dépendance POSIX-only de uvicorn[standard], déclarée ici avec son
+# marqueur pour que pip-compile (lancé sous Linux) le conserve dans le lock —
+# sans ça, les locks ne s'installent pas sous Windows (pas de wheel uvloop).
+uvloop; sys_platform != "win32"
