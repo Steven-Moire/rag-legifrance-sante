@@ -1,0 +1,149 @@
+# values.yaml — defaults génériques pour charts/generic-service.
+# Chaque template atlas (microservice/dashboard/review-app/ml-inference-service)
+# surcharge ce fichier via son propre templates/<service>/values-k8s.yaml :
+#   helm template <release> charts/generic-service -f templates/<service>/values-k8s.yaml
+
+nameOverride: ""
+fullnameOverride: ""
+
+# Type de charge : "deployment" (service HTTP permanent : Deployment + Service,
+# défaut) ou "cronjob" (tâche planifiée qui s'exécute puis s'arrête — ex. un
+# agent quotidien : CronJob seul, ni Service ni sondes HTTP).
+workload: deployment
+
+replicaCount: 1
+
+image:
+  # ghcr.io/steven-moire/atlas/<service> — pattern GHCR déjà utilisé dans
+  # .github/workflows/cicd.yml. Renseigner repository/tag dans values-k8s.yaml.
+  repository: ghcr.io/steven-moire/atlas/generic-service
+  tag: latest
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  # Port réel du conteneur applicatif — doit matcher container.port et le
+  # PORT/DASHBOARD_PORT réel du service (cf. Dockerfile de chaque template).
+  targetPort: 8000
+
+container:
+  # Doit être identique à service.targetPort — port sur lequel le process
+  # applicatif écoute réellement dans le conteneur.
+  port: 8000
+  # Nom de la variable d'env qui porte ce port (PORT pour les services FastAPI,
+  # DASHBOARD_PORT pour dashboard) — injectée automatiquement avec la valeur
+  # de container.port, pas besoin de la redéclarer dans env.
+  portEnvName: PORT
+
+probes:
+  # Endpoint /v1/health exposé par microservice/review-app/ml-inference-service,
+  # "/" pour dashboard (pas de /v1/health — Flask, cf. Dockerfile HEALTHCHECK).
+  path: /v1/health
+  initialDelaySeconds: 10
+  periodSeconds: 15
+  timeoutSeconds: 5
+  failureThreshold: 3
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# UID/GID réels des 4 Dockerfiles atlas — `useradd --create-home --uid 1001 app`
+# sur python:3.12-slim (Debian, USERGROUPS_ENAB=yes) crée un groupe privé "app"
+# de même GID que l'UID demandé (vérifié : aucun uid/gid 1001 déjà pris dans
+# l'image de base, cf. /etc/passwd + /etc/group + /etc/login.defs). Si un futur
+# service dérivé de ce chart utilise un autre USER/uid, surcharger ici.
+securityContext:
+  runAsUser: 1001
+  runAsGroup: 1001
+  # fsGroup aligne la propriété des volumes montés (PVC/emptyDir) sur le même
+  # gid que le process — sans ça, un PVC fraîchement provisionné appartient à
+  # root et le process (uid 1001, non-root) ne peut pas y écrire.
+  fsGroup: 1001
+  # true par défaut pour les 4 templates atlas (chemins d'écriture tous
+  # identifiés et couverts par volumes/tmpVolume ci-dessous — cf.
+  # values-k8s.yaml de chaque service). Repasser à false uniquement si un
+  # nouveau service écrit hors des chemins déjà montés et qu'aucun volume
+  # d'appoint n'a encore été ajouté.
+  readOnlyRootFilesystem: true
+
+# Monté en emptyDir sur /tmp quand readOnlyRootFilesystem est actif — quasi
+# systématiquement nécessaire (tempfile Python, memmap joblib/scikit-learn
+# pour les gros tableaux numpy, etc.), même quand aucun chemin applicatif
+# explicite n'écrit dans /tmp.
+tmpVolume:
+  enabled: true
+  # emptyDir sans sizeLimit = pas de plafond, un conteneur compromis/buggé peut
+  # remplir le disque du nœud (cf. finding SonarQube kubernetes:S6870).
+  # Ajuster à la hausse (ex. ml-inference-service, memmap joblib) si besoin.
+  sizeLimit: 256Mi
+
+# Liste additionnelle de {name, value} injectées telles quelles dans le
+# Deployment, en plus de portEnvName ci-dessus.
+env: []
+
+envFrom:
+  configMapRef: ""
+  secretRef: ""
+
+gpu:
+  enabled: false
+  # Clé de taint à tolérer. La plus courante hors environnement client
+  # spécifique ; à ajuster selon le device plugin GPU réellement installé
+  # sur le cluster cible (ex. nvidia.com/gpu, ou une clé custom du cluster).
+  tolerationKey: nvidia.com/gpu
+  tolerationOperator: Exists
+  tolerationEffect: NoSchedule
+
+volumes:
+  enabled: false
+  items: []
+  # - name: data
+  #   mountPath: /home/app/service/data
+  #   type: pvc             # "pvc" (défaut si omis) ou "emptyDir"
+  #   pvc:                   # ignoré si type: emptyDir
+  #     existingClaim: ""    # si renseigné, réutilise ce PVC existant au lieu d'en créer un
+  #     storageClassName: "" # OBLIGATOIRE si existingClaim est vide — aucun défaut imposé,
+  #                          # dépend du cluster cible (ex. efs-sc sur AWS, ne pas supposer)
+  #     accessModes: ["ReadWriteOnce"]
+  #     size: 5Gi
+  # - name: scratch-state
+  #   mountPath: /home/app/state
+  #   type: emptyDir          # volume éphémère (perdu au redémarrage du pod) —
+  #                            # pour un chemin que le service DOIT pouvoir écrire
+  #                            # sous readOnlyRootFilesystem, sans persistance réelle
+  #                            # requise (état régénérable, cache, etc.)
+  #   sizeLimit: 64Mi          # dimensionner selon le volume de données réel du
+  #                            # service — jamais un emptyDir sans plafond
+  #                            # (kubernetes:S6870)
+
+podAnnotations: {}
+podLabels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Tâche planifiée — utilisé seulement si workload: cronjob.
+cronjob:
+  schedule: "0 6 * * *"       # format cron (ici : tous les jours à 06:00)
+  timeZone: ""                # ex. "Europe/Paris" ; vide = fuseau du cluster (UTC en général)
+  # Commande du conteneur ; vide = CMD de l'image. Ex. ["python", "-m", "src.agent"]
+  command: []
+  args: []
+  # Interrupteur : true = plus aucune exécution planifiée, sans rien redéployer
+  # (kubectl patch cronjob <nom> -p '{"spec":{"suspend":true}}' en urgence).
+  suspend: false
+  # Forbid : jamais deux exécutions en parallèle (un agent ne doit pas se doubler).
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  # Budget temps d'une exécution : le pod est arrêté au-delà (secondes).
+  activeDeadlineSeconds: 1800
+  backoffLimit: 1             # 1 nouvelle tentative max en cas d'échec
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
