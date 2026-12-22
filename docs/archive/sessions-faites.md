@@ -12,3 +12,4 @@ branchés retirés. Hook `py-lint-guard` adapté à `services/`. Contrôles loca
 ruff/format/mypy/bandit OK, tests 88/18/43/187, couverture 90/90/98/95 %.
 Pourquoi : le boilerplate atlas existe pour qu'un projet démarre outillé ; la première version
 du dépôt avait été écrite sans lui.
+CI GitHub : 11/11 jobs verts sur `44900ae` (premier passage : `ask` échouait faute du lock d'exécution, corrigé comme dans atlas). Le validateur de sécurité des workflows d'atlas a imposé `persist-credentials: false`. PR #2 ouverte, base `demo-pages`.
