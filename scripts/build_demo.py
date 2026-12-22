@@ -69,10 +69,11 @@ def main():
     (OUT / "emb.json").write_text(json.dumps({"dim": emb.shape[1], "scale": 127,
                                               "data": base64.b64encode(q8.tobytes()).decode()}))
     (OUT / "chunks.json").write_text(json.dumps(
-        [{"a": c.article, "h": c.hierarchy, "t": c.text} for c in chunks], ensure_ascii=False, separators=(",", ":")))
+        [{"a": c.article, "h": c.hierarchy, "t": c.text} for c in chunks], ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8")
 
     bm = BM25([tokenize(t) for t in texts])
-    gold = [json.loads(l) for l in Path("eval/questions.jsonl").read_text().splitlines() if l.strip()]
+    gold = [json.loads(l) for l in Path("eval/questions.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
     qv = model.encode(["query: " + g["q"] for g in gold], normalize_embeddings=True)
     deq = q8.astype(np.float32) / 127
     ranks = {"keywords (BM25)": [], "semantic (e5-small, int8 index)": [], "hybrid (RRF)": [], "semantic (e5-small, float index)": []}
@@ -94,7 +95,7 @@ def main():
     res = {name: {**{f"recall@{k}": round(sum(r is not None and r <= k for r in rs) / n, 3) for k in (1, 3, 5)},
                   "mrr": round(sum(1 / r for r in rs if r) / n, 3)} for name, rs in ranks.items()}
     res["n_questions"] = n
-    (OUT / "eval_modes.json").write_text(json.dumps(res, indent=2))
+    (OUT / "eval_modes.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
     print(json.dumps(res, indent=2)); print(len(chunks), "chunks")
 
 
