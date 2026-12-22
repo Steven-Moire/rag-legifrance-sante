@@ -1,0 +1,20 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # Le service en cours de développement, construit depuis l'un des templates
+  # FastAPI (document-ingestion-service, llm-inference-service,
+  # ml-inference-service, microservice, review-app) — tous exposent
+  # GET /v1/metrics sur le port 8000 par défaut (voir .env de chaque
+  # template). Un seul service tourne généralement à la fois en dev local ;
+  # adapter le port ici si PORT a été changé dans .env.
+  - job_name: "app"
+    static_configs:
+      - targets: ["host.docker.internal:8000"]
+    metrics_path: /v1/metrics
+
+  # dashboard — port fixe 6000 par défaut (templates/dashboard/config.json).
+  - job_name: "dashboard"
+    static_configs:
+      - targets: ["host.docker.internal:6000"]
+    metrics_path: /v1/metrics

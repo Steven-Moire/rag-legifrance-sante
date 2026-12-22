@@ -1,0 +1,70 @@
+# values-k8s.yaml — review-app
+# Usage : helm template review-app ../../charts/generic-service -f values-k8s.yaml
+#
+# Port/health confirmés dans Dockerfile (ARG PORT=8100) + app_setup.py
+# (register_health → GET /v1/health) + .github/workflows/cicd.yml (matrix
+# smoke-test, ligne "review-app, port: 8100, health_path: /v1/health").
+
+fullnameOverride: review-app
+
+image:
+  repository: ghcr.io/steven-moire/atlas/review-app
+  tag: latest
+
+service:
+  port: 80
+  targetPort: 8100
+
+container:
+  port: 8100
+  portEnvName: PORT
+
+probes:
+  path: /v1/health
+
+resources:
+  requests:
+    cpu: 150m
+    memory: 192Mi
+  limits:
+    cpu: 500m
+    memory: 384Mi
+
+envFrom:
+  configMapRef: ""
+  secretRef: ""
+  # secretRef: review-app-secrets   # doit contenir SESSION_SECRET_KEY,
+                                     # INITIAL_ADMIN_PASSWORD, INITIAL_USER_PASSWORD
+
+env: []
+
+# Deux emptyDir (pas de PVC — décision déjà actée : hors périmètre pour ce
+# template, seul ml-inference-service en a un). Sans eux, readOnlyRootFilesystem
+# casserait le service au premier boot (mkdir/write échouent) :
+#   - analysis-data : CANDIDATES_PATH/REVIEW_STATE_PATH/AUDIT_PATH (io_service.py)
+#     + AUDIT_TRAIL_PATH (audit/service.py, même dossier par défaut) +
+#     detail_{item_id}.json (recommendations/service.py, ANALYSIS_PATH) —
+#     tous sous data/analysis/ par défaut (.env.example).
+#   - auth-state : AUTH_STATE_DIR — users.json + security.log
+#     (auth_service.py) — défaut ./auth.
+# emptyDir reste éphémère : un redémarrage de pod régénère les comptes (mot de
+# passe aléatoire reloggé) et perd l'état review-queue/audit. Toujours vrai
+# avec ce changement — seule différence : le service démarre proprement sous
+# readOnlyRootFilesystem au lieu de planter. À signaler à Steven si une
+# persistance réelle est nécessaire en prod : remplacer type: emptyDir par un
+# vrai PVC (pattern identique à ml-inference-service), ou migrer vers un
+# stockage externe (Postgres/S3...).
+volumes:
+  enabled: true
+  items:
+    - name: analysis-data
+      mountPath: /home/app/service/data/analysis
+      type: emptyDir
+      sizeLimit: 256Mi
+    - name: auth-state
+      mountPath: /home/app/service/auth
+      type: emptyDir
+      # users.json (Ko) + security.log rotatif : 5MB x (10 backups + actif),
+      # cf. _SECURITY_LOG_MAX_BYTES/_SECURITY_LOG_BACKUP_COUNT (auth_service.py)
+      # → ~55Mi au pire, marge incluse.
+      sizeLimit: 128Mi

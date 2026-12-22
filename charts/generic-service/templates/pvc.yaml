@@ -1,0 +1,28 @@
+{{- if .Values.volumes.enabled }}
+{{- range .Values.volumes.items }}
+{{- if ne (.type | default "pvc") "emptyDir" }}
+{{- if not .pvc.existingClaim }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ printf "%s-%s" (include "generic-service.fullname" $) .name }}
+  labels:
+    {{- include "generic-service.labels" $ | nindent 4 }}
+spec:
+  accessModes:
+    {{- toYaml .pvc.accessModes | nindent 4 }}
+  {{/* storageClassName est obligatoire dès que existingClaim est vide (cf.
+       values.yaml) — toujours rendu, y compris "" explicite, pour matcher
+       le comportement des manifestes k8s bruts (templates/<service>/k8s/
+       pvc.yaml) : un champ omis retomberait sur le storage class par défaut
+       du cluster (provisioning dynamique), une chaîne vide explicite le
+       désactive délibérément tant que le cluster cible n'est pas connu. */}}
+  storageClassName: {{ .pvc.storageClassName | default "" | quote }}
+  resources:
+    requests:
+      storage: {{ .pvc.size }}
+---
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

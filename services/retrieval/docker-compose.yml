@@ -1,0 +1,37 @@
+services:
+
+  app:
+    build:
+      context: .
+      args:
+        PORT: ${PORT:-8000}
+    ports:
+      - "${PORT:-8000}:${PORT:-8000}"
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      # Développement uniquement — retirer en production
+      - ./src:/home/app/service/src
+      - ./data:/home/app/service/data
+      # Cache HuggingFace partagé entre runs — évite de re-télécharger le
+      # modèle à chaque restart de container (garde HF_HUB_OFFLINE=1 côté service)
+      - hf_cache:/home/app/.cache/huggingface
+
+  # Base vectorielle des passages (/v1/passages/*) — OPTIONNELLE, profil "qdrant" :
+  #   docker compose --profile qdrant up
+  # puis QDRANT_URL=http://qdrant:6333 dans .env. Sans QDRANT_URL, le service
+  # stocke les passages en fichiers locaux (PASSAGES_PATH), sans infra.
+  # Port publié sur 127.0.0.1 seulement : l'API Qdrant n'a pas d'authentification
+  # par défaut (QDRANT__SERVICE__API_KEY pour en ajouter une).
+  qdrant:
+    image: qdrant/qdrant:v1.19.2
+    profiles: ["qdrant"]
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+volumes:
+  hf_cache:
+  qdrant_data:

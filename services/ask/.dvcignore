@@ -1,0 +1,11 @@
+# DVC ignore file — patterns exclus du tracking DVC
+# (même syntaxe que .gitignore)
+# Actif uniquement si ce service utilise DVC pour versionner data/ — sinon
+# ce fichier reste inerte tant que `dvc init` n'a pas été lancé ici.
+
+**/__pycache__
+**/*.pyc
+**/.venv
+**/node_modules
+mlruns/
+tmp/

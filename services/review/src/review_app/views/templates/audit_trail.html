@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Audit Trail — Review App{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+  <h1 style="font-size:15px;color:#a78bfa">Audit Trail</h1>
+  <div style="display:flex;gap:8px">
+    <a class="btn" href="/v1/audit-trail/export/csv">Export CSV</a>
+    <a class="btn" href="/v1/audit-trail/export/pdf">Export PDF</a>
+    <a class="btn" href="/v1/audit-trail/export/json">Export JSON</a>
+  </div>
+</div>
+
+<div id="stats" style="display:flex;gap:14px;margin-bottom:20px;flex-wrap:wrap"></div>
+
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+  <thead>
+    <tr style="text-align:left;color:#8892a4;font-size:11px;text-transform:uppercase">
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Item</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Validator</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Action</th>
+      <th style="padding:8px;border-bottom:1px solid #2a3040">Timestamp</th>
+      {% if admin_mode %}<th style="padding:8px;border-bottom:1px solid #2a3040">Archive</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody id="entries-body"></tbody>
+</table>
+
+<script>
+const ADMIN_MODE = {{ "true" if admin_mode else "false" }};
+
+async function loadAuditTrail() {
+  const resp = await fetch('/v1/audit-trail');
+  const data = await resp.json();
+  const s = data.statistics || {};
+  document.getElementById('stats').innerHTML = `
+    <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+      <div style="font-size:20px;font-weight:700">${s.total_validations || 0}</div>
+      <div style="font-size:11px;color:#8892a4">Total</div>
+    </div>
+    <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+      <div style="font-size:20px;font-weight:700;color:#27ae60">${(s.taux_acceptation || 0).toFixed(1)}%</div>
+      <div style="font-size:11px;color:#8892a4">Acceptance rate</div>
+    </div>
+    <div style="background:#161b27;border:1px solid #2a3040;border-radius:8px;padding:14px 18px">
+      <div style="font-size:20px;font-weight:700">${s.validateurs_count || 0}</div>
+      <div style="font-size:11px;color:#8892a4">Validators</div>
+    </div>`;
+
+  const rows = (data.entries || []).map(e => `
+    <tr style="border-bottom:1px solid #1c2333">
+      <td style="padding:8px">${escHtml(e.item_id)}</td>
+      <td style="padding:8px">${escHtml(e.validateur)}</td>
+      <td style="padding:8px">${escHtml(e.statut_final)}</td>
+      <td style="padding:8px">${escHtml((e.timestamp || '').slice(0, 16))}</td>
+      ${ADMIN_MODE ? `<td style="padding:8px"><button class="btn btn-danger" data-item-id="${escHtml(e.item_id)}" onclick="archiveItem(this.dataset.itemId)">Archive</button></td>` : ''}
+    </tr>`).join('');
+  document.getElementById('entries-body').innerHTML = rows;
+}
+
+async function archiveItem(itemId) {
+  if (!confirm('Archive this item? (soft-delete, always recoverable)')) return;
+  await fetch(`/v1/audit-trail/pair/${encodeURIComponent(itemId)}/archive`, { method: 'POST' });
+  loadAuditTrail();
+}
+
+loadAuditTrail();
+</script>
+{% endblock %}

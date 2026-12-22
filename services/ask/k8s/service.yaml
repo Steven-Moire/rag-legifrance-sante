@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: microservice
+  labels:
+    app.kubernetes.io/name: microservice
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: microservice
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
+      protocol: TCP

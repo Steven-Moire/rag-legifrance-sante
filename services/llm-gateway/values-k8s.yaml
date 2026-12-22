@@ -1,0 +1,38 @@
+# values-k8s.yaml — llm-gateway
+# Usage : helm template llm-gateway ../../charts/generic-service -f values-k8s.yaml
+#
+# Service sans état ni GPU : il ne fait que router des appels HTTP vers Ollama
+# (dans le cluster) ou l'API Claude. Le modèle local tourne ailleurs (pod
+# Ollama dédié, éventuellement sur un node GPU) — renseigner OLLAMA_URL.
+
+fullnameOverride: llm-gateway
+
+image:
+  repository: ghcr.io/steven-moire/atlas/llm-gateway
+  tag: latest
+
+service:
+  port: 80
+  targetPort: 8000
+
+container:
+  port: 8000
+  portEnvName: PORT
+
+probes:
+  path: /v1/health
+  initialDelaySeconds: 5
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# ConfigMap pour la politique (ZERO_CLOUD, ALLOWED_PROVIDERS, OLLAMA_URL…),
+# Secret pour ANTHROPIC_API_KEY — jamais en clair dans ce fichier.
+envFrom:
+  configMapRef: ""
+  secretRef: ""

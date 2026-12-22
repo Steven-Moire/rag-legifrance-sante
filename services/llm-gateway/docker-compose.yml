@@ -1,0 +1,30 @@
+services:
+
+  app:
+    build:
+      context: .
+      args:
+        PORT: ${PORT:-8000}
+    ports:
+      - "${PORT:-8000}:${PORT:-8000}"
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      # Développement uniquement — retirer en production
+      - ./src:/home/app/service/src
+
+  # LLM local, optionnel : docker compose --profile ollama up
+  # puis OLLAMA_URL=http://ollama:11434 dans .env, et une fois :
+  #   docker compose exec ollama ollama pull qwen2.5:7b-instruct
+  # Tourne sur CPU par défaut ; pour le GPU (NVIDIA Container Toolkit sur
+  # l'hôte), ajouter le bloc deploy.resources.reservations.devices (driver
+  # nvidia, capabilities [gpu]).
+  ollama:
+    image: ollama/ollama:0.40.4
+    profiles: ["ollama"]
+    restart: unless-stopped
+    volumes:
+      - ollama_models:/root/.ollama
+
+volumes:
+  ollama_models:

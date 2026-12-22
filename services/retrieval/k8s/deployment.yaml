@@ -1,0 +1,107 @@
+# Manifeste brut, sans Helm — kubectl apply -f services/retrieval/k8s/
+# Équivalent du rendu de charts/generic-service avec services/retrieval/values-k8s.yaml.
+# Ajuster `image.tag` (ghcr.io/steven-moire/atlas/ml-inference-service:<tag>) avant apply.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-inference-service
+  labels:
+    app.kubernetes.io/name: ml-inference-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ml-inference-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ml-inference-service
+    spec:
+      # Non négociable — aucun toggle.
+      automountServiceAccountToken: false
+      # uid/gid 1001 = `useradd --create-home --uid 1001 app` (Dockerfile) sur
+      # python:3.12-slim — vérifié : USERGROUPS_ENAB=yes côté image de base,
+      # aucun uid/gid 1001 déjà pris, donc groupe privé "app" de gid 1001.
+      # fsGroup nécessaire ici : sans lui, un PVC fraîchement provisionné
+      # appartient à root et le process (non-root) ne peut pas y écrire.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: ml-inference-service
+          image: ghcr.io/steven-moire/atlas/ml-inference-service:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 1001
+            # DATA_PROCESSED_PATH/EMBEDDINGS_PATH (build_service.py,
+            # similarity_service.py, cluster_service.py, embeddings_router.py)
+            # écrivent tous sous le PVC "data" déjà monté. joblib/scikit-learn
+            # memmap aussi de gros tableaux numpy sous /tmp (TMPDIR) pendant
+            # UMAP/HDBSCAN — d'où le volume tmp ci-dessous.
+            readOnlyRootFilesystem: true
+          ports:
+            - name: http
+              containerPort: 8000
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8000"
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            # Chargement sentence-transformers/torch au démarrage — délai plus
+            # long que les 3 autres templates.
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 1000m
+              memory: 2Gi
+              # Décommenter si nœud GPU + device plugin nvidia.com/gpu (ou
+              # équivalent) disponible sur le cluster cible :
+              # nvidia.com/gpu: "1"
+            limits:
+              cpu: 2000m
+              memory: 4Gi
+              # nvidia.com/gpu: "1"
+          volumeMounts:
+            - name: data
+              mountPath: /home/app/service/data
+            - name: hf-cache
+              mountPath: /home/app/.cache/huggingface
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ml-inference-service-data
+        - name: hf-cache
+          persistentVolumeClaim:
+            claimName: ml-inference-service-hf-cache
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+      # Décommenter en même temps que les lignes nvidia.com/gpu ci-dessus,
+      # si le cluster cible utilise ce taint (clé la plus courante hors
+      # de l'environnement client source — ajuster selon le device plugin réel) :
+      # tolerations:
+      #   - key: nvidia.com/gpu
+      #     operator: Exists
+      #     effect: NoSchedule

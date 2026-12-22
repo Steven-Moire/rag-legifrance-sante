@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Login — Review App{% endblock %}
+{% block content %}
+<div style="max-width:340px;margin:80px auto;background:#161b27;border:1px solid #2a3040;
+            border-radius:10px;padding:28px">
+  <h1 style="font-size:16px;margin-bottom:18px;color:#a78bfa">Sign in</h1>
+  {% if error %}
+  <p style="background:#3a1f1f;color:#e74c3c;padding:8px 12px;border-radius:6px;
+            font-size:12px;margin-bottom:14px">{{ error }}</p>
+  {% endif %}
+  <form method="post" action="/login" id="login-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="page_ts_client_ms" id="page_ts_client_ms">
+    <label style="display:block;font-size:11px;color:#8892a4;margin-bottom:4px">Username</label>
+    <input name="username" required autofocus
+           style="width:100%;padding:8px 10px;margin-bottom:12px;background:#0f1117;
+                  border:1px solid #2a3040;border-radius:6px;color:#e2e8f0">
+    <label style="display:block;font-size:11px;color:#8892a4;margin-bottom:4px">Password</label>
+    <input name="password" type="password" required
+           style="width:100%;padding:8px 10px;margin-bottom:16px;background:#0f1117;
+                  border:1px solid #2a3040;border-radius:6px;color:#e2e8f0">
+    <button type="submit" class="btn btn-primary" style="width:100%;padding:9px">Sign in</button>
+  </form>
+</div>
+<script>
+document.getElementById('page_ts_client_ms').value = Date.now();
+</script>
+{% endblock %}

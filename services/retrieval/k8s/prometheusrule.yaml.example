@@ -1,0 +1,30 @@
+# EXEMPLE — nécessite Prometheus Operator + Alertmanager installés et
+# configurés sur le cluster cible. Non appliqué par défaut — voir
+# servicemonitor.yaml.example dans ce même dossier.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: ml-inference-service-alerts
+  labels:
+    app.kubernetes.io/name: ml-inference-service
+spec:
+  groups:
+    - name: ml-inference-service
+      rules:
+        - alert: MlInferenceServiceDown
+          expr: up{job="ml-inference-service"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "ml-inference-service est down depuis plus de 2 minutes"
+        - alert: MlInferenceServiceHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="ml-inference-service", status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="ml-inference-service"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "ml-inference-service : taux d'erreur 5xx > 5% depuis 5 minutes"

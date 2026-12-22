@@ -6,3 +6,14 @@ __pycache__/
 .pytest_cache/
 .env
 node_modules/
+
+# Atlas harness: items archived by start-project (step 4b), kept locally, never published
+.claude/*-atlas/
+.claude/settings.local.json
+# Per-service artefacts (each service also has its own .gitignore)
+services/*/.venv/
+services/*/reports/
+services/*/htmlcov/
+.coverage
+.mypy_cache/
+.ruff_cache/

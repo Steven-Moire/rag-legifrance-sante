@@ -1,0 +1,11 @@
+-r requirements.in
+pytest
+pytest-cov
+pytest-asyncio
+ruff==0.16.4
+mypy
+bandit[toml]
+pip-audit
+# colorama : dépendance win32 de pytest/bandit, écartée par une résolution sous
+# Linux. Explicite ici pour que ce lock reste installable sous Windows.
+colorama>=0.4.6

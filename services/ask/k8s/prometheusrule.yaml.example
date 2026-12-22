@@ -1,0 +1,30 @@
+# EXEMPLE — nécessite Prometheus Operator + Alertmanager installés et
+# configurés sur le cluster cible. Non appliqué par défaut — voir
+# servicemonitor.yaml.example dans ce même dossier.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: microservice-alerts
+  labels:
+    app.kubernetes.io/name: microservice
+spec:
+  groups:
+    - name: microservice
+      rules:
+        - alert: MicroserviceDown
+          expr: up{job="microservice"} == 0
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "microservice est down depuis plus de 2 minutes"
+        - alert: MicroserviceHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="microservice", status=~"5.."}[5m]))
+            /
+            sum(rate(http_requests_total{job="microservice"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "microservice : taux d'erreur 5xx > 5% depuis 5 minutes"

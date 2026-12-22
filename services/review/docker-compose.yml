@@ -1,0 +1,16 @@
+services:
+
+  app:
+    build:
+      context: .
+      args:
+        PORT: ${PORT:-8100}
+    ports:
+      - "${PORT:-8100}:${PORT:-8100}"
+    env_file: .env
+    restart: unless-stopped
+    volumes:
+      # Développement uniquement — retirer en production
+      - ./src:/home/app/service/src
+      - ./data:/home/app/service/data
+      - ./auth:/home/app/service/auth

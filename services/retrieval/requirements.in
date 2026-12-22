@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+numpy
+prometheus-fastapi-instrumentator
+# httpx : client de l'API REST Qdrant (stockage des passages si QDRANT_URL).
+httpx
+# uvloop : dépendance POSIX-only de uvicorn[standard], déclarée ici avec son
+# marqueur pour que pip-compile (lancé sous Linux) le conserve dans le lock —
+# sans ça, les locks ne s'installent pas sous Windows (pas de wheel uvloop).
+uvloop; sys_platform != "win32"

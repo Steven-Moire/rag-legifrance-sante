@@ -1,0 +1,235 @@
+name: CI
+
+# Adapted from the author's Atlas boilerplate (cicd.yml): same quality gates, same
+# pinned action SHAs, deny-all permissions with per-job grants.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["main"]
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Services (from Atlas templates): ruff, format, mypy strict, bandit, coverage >= 70 ──
+  # ask (microservice) keeps runtime deps out of dev-requirements, as in Atlas: install both.
+  quality:
+    name: "Lint + test (${{ matrix.service.id }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - { id: retrieval,   path: services/retrieval,   python: "3.12", reqs: "-r services/retrieval/dev-requirements.txt" }
+          - { id: ask,         path: services/ask,         python: "3.11", reqs: "-r services/ask/requirements.txt -r services/ask/dev-requirements.txt" }
+          - { id: llm-gateway, path: services/llm-gateway, python: "3.12", reqs: "-r services/llm-gateway/dev-requirements.txt" }
+          - { id: review,      path: services/review,      python: "3.11", reqs: "-r services/review/dev-requirements.txt" }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: ${{ matrix.service.python }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.service.path }}/dev-requirements.txt
+
+      - name: Install dependencies (hashed lock, wheels only)
+        run: pip install -q --only-binary=":all:" --require-hashes ${{ matrix.service.reqs }}
+
+      - name: Ruff check
+        run: ruff check ${{ matrix.service.path }}/src
+
+      - name: Ruff format --check
+        run: ruff format --check ${{ matrix.service.path }}
+
+      - name: Mypy (strict)
+        run: mypy ${{ matrix.service.path }}/src --config-file ${{ matrix.service.path }}/pyproject.toml
+
+      - name: Bandit
+        run: bandit -c ${{ matrix.service.path }}/pyproject.toml -r ${{ matrix.service.path }}/src
+
+      - name: Pytest + coverage
+        working-directory: ${{ matrix.service.path }}
+        run: PYTHONPATH=. pytest tests/ --cov=src --cov-report=term-missing --cov-fail-under=70 -q
+
+  # ── Legacy rag/ package (being replaced by services/, removed in session 4) ──
+  # Tests only: it is not under the quality matrix. Unhashed install on purpose,
+  # torch-free (sentence-transformers is imported lazily and faked in tests).
+  legacy:
+    name: "Legacy rag/ tests + browser demo core (node)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install test dependencies
+        run: pip install -q pytest httpx fastapi chromadb "pandas>=2.0" "pyarrow>=14" "anthropic>=2.24"
+
+      - name: Pytest (rag/)
+        run: python -m pytest tests -q
+
+      - name: Node tests (docs/core.js)
+        run: node --test tests/core.test.mjs
+
+  # ── Claude Code harness (.claude/): hook tests and catalogue validators ──
+  harness:
+    name: "Harness: hooks, validators, file length, supply chain"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6.3.0
+        with:
+          python-version: "3.12"
+
+      # A broken hook fails open (silently); only its tests notice.
+      - name: Hook tests (.claude/hooks/*.test.js)
+        run: |
+          status=0
+          for t in .claude/hooks/*.test.js; do
+            echo "::group::$t"
+            node "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+
+      - name: Validate skills, agents, commands, rules
+        run: |
+          node scripts/ci/validate-skills.js
+          node scripts/ci/validate-agents.js
+          node scripts/ci/validate-commands.js
+          node scripts/ci/validate-rules.js
+
+      - name: No personal absolute paths
+        run: node scripts/ci/validate-no-personal-paths.js
+
+      - name: Workflow security (no untrusted checkout from privileged events)
+        run: node scripts/ci/validate-workflow-security.js
+
+      - name: Supply-chain IOC scan
+        run: node scripts/ci/scan-supply-chain-iocs.js
+
+      - name: File-length limits (services/)
+        run: python3 scripts/check_file_length.py services
+
+  # ── Helm chart + raw manifests: rendered and schema-checked, no cluster ──
+  k8s-validate:
+    name: "K8s validate (${{ matrix.service.id }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - { id: retrieval,   path: services/retrieval }
+          - { id: ask,         path: services/ask }
+          - { id: llm-gateway, path: services/llm-gateway }
+          - { id: review,      path: services/review }
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+
+      - name: Install Helm
+        run: |
+          curl -sSL --proto '=https' --tlsv1.2 -o helm.tar.gz https://get.helm.sh/helm-v3.16.4-linux-amd64.tar.gz
+          echo "fc307327959aa38ed8f9f7e66d45492bb022a66c3e5da6063958254b9767d179  helm.tar.gz" | sha256sum -c -
+          tar -xzf helm.tar.gz linux-amd64/helm
+
+      - name: Install kubeconform
+        run: |
+          curl -sSL --proto '=https' --tlsv1.2 -o kubeconform.tar.gz https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz
+          echo "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883  kubeconform.tar.gz" | sha256sum -c -
+          tar -xzf kubeconform.tar.gz kubeconform
+
+      - name: helm lint
+        run: ./linux-amd64/helm lint charts/generic-service -f ${{ matrix.service.path }}/values-k8s.yaml
+
+      - name: helm template + kubeconform
+        run: |
+          ./linux-amd64/helm template ${{ matrix.service.id }} charts/generic-service -f ${{ matrix.service.path }}/values-k8s.yaml > rendered.yaml
+          ./kubeconform -strict -summary rendered.yaml
+
+      - name: kubeconform (raw manifests)
+        run: ./kubeconform -strict -summary ${{ matrix.service.path }}/k8s/*.yaml
+
+      - name: CronJob variant of the chart
+        if: matrix.service.id == 'ask'
+        run: |
+          set -euo pipefail
+          CJ=(--set workload=cronjob --set cronjob.timeZone=Europe/Paris
+              --set 'cronjob.command={python,-m,src.agent}')
+          ./linux-amd64/helm lint charts/generic-service -f ${{ matrix.service.path }}/values-k8s.yaml "${CJ[@]}"
+          ./linux-amd64/helm template agent charts/generic-service -f ${{ matrix.service.path }}/values-k8s.yaml "${CJ[@]}" > cronjob.yaml
+          grep -q "^kind: CronJob" cronjob.yaml
+          ./kubeconform -strict -summary cronjob.yaml
+
+  # ── Secrets over the whole history ──
+  gitleaks:
+    name: "Gitleaks (full history)"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install Gitleaks
+        run: |
+          curl -sSL --proto '=https' --tlsv1.2 -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Gitleaks detect
+        run: ./gitleaks detect --source . --no-banner -v
+
+  # ── GitHub Pages: the browser demo in docs/, published only when everything above passes ──
+  # Requires Settings > Pages > Source = "GitHub Actions" (switched when PR #1 is merged).
+  pages:
+    name: "Deploy docs/ to GitHub Pages"
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, legacy, harness, k8s-validate, gitleaks]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09  # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+      # docs/ also holds project notes (INDEX.md, archive/, rules-ref/): publish the demo only.
+      - name: Assemble the site (demo files only)
+        run: rsync -a --exclude '*.md' --exclude 'archive/' --exclude 'rules-ref/' docs/ _site/
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

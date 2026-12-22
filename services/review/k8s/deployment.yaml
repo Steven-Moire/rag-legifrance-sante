@@ -1,0 +1,106 @@
+# Manifeste brut, sans Helm — kubectl apply -f services/review/k8s/
+# Équivalent du rendu de charts/generic-service avec services/review/values-k8s.yaml.
+# Ajuster `image.tag` (ghcr.io/steven-moire/atlas/review-app:<tag>) avant apply.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: review-app
+  labels:
+    app.kubernetes.io/name: review-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: review-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: review-app
+    spec:
+      # Non négociable — aucun toggle.
+      automountServiceAccountToken: false
+      # uid/gid 1001 = `useradd --create-home --uid 1001 app` (Dockerfile) sur
+      # python:3.12-slim — vérifié : USERGROUPS_ENAB=yes côté image de base,
+      # aucun uid/gid 1001 déjà pris, donc groupe privé "app" de gid 1001.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+      containers:
+        - name: review-app
+          image: ghcr.io/steven-moire/atlas/review-app:latest
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            runAsNonRoot: true
+            runAsUser: 1001
+            # AUTH_STATE_DIR/CANDIDATES_PATH/REVIEW_STATE_PATH/AUDIT_PATH (cf.
+            # .env.example) sont couverts par les deux emptyDir montés
+            # ci-dessous — sans eux, readOnlyRootFilesystem casserait le
+            # service au premier boot (mkdir/write échouent).
+            readOnlyRootFilesystem: true
+          ports:
+            - name: http
+              containerPort: 8100
+              protocol: TCP
+          env:
+            - name: PORT
+              value: "8100"
+          # SESSION_SECRET_KEY / INITIAL_ADMIN_PASSWORD / INITIAL_USER_PASSWORD
+          # (cf. .env.example) — à fournir via Secret k8s, jamais en clair ici :
+          # envFrom:
+          #   - secretRef:
+          #       name: review-app-secrets
+          #
+          # Deux emptyDir (pas de PVC — décision déjà actée : hors périmètre
+          # pour ce template, seul ml-inference-service en a un). Éphémère :
+          # un redémarrage de pod régénère les comptes (mot de passe aléatoire
+          # reloggé) et perd l'état review-queue/audit — inchangé par ce
+          # changement, seule différence : le service démarre proprement sous
+          # readOnlyRootFilesystem au lieu de planter.
+          readinessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /v1/health
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 150m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          volumeMounts:
+            - name: analysis-data
+              mountPath: /home/app/service/data/analysis
+            - name: auth-state
+              mountPath: /home/app/service/auth
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: analysis-data
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: auth-state
+          # users.json (Ko) + security.log rotatif : 5MB x (10 backups +
+          # actif), cf. _SECURITY_LOG_MAX_BYTES/_SECURITY_LOG_BACKUP_COUNT
+          # (auth_service.py) → ~55Mi au pire, marge incluse.
+          emptyDir:
+            sizeLimit: 128Mi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
