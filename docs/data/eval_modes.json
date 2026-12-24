@@ -1,0 +1,33 @@
+{
+  "keywords (BM25)": {
+    "recall@1": 0.357,
+    "recall@3": 0.571,
+    "recall@5": 0.679,
+    "mrr": 0.497
+  },
+  "semantic (e5-small q8, in browser)": {
+    "recall@1": 0.357,
+    "recall@3": 0.607,
+    "recall@5": 0.714,
+    "mrr": 0.516
+  },
+  "hybrid (RRF, in browser)": {
+    "recall@1": 0.393,
+    "recall@3": 0.714,
+    "recall@5": 0.857,
+    "mrr": 0.571
+  },
+  "reference: semantic e5-small float32 (Python)": {
+    "recall@1": 0.393,
+    "recall@3": 0.607,
+    "recall@5": 0.679,
+    "mrr": 0.526
+  },
+  "reference: semantic e5-large (Python, full project)": {
+    "recall@1": 0.393,
+    "recall@3": 0.643,
+    "recall@5": 0.786,
+    "mrr": 0.526
+  },
+  "n_questions": 28
+}

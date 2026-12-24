@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net; connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net; worker-src 'self' blob:; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="French RAG over the Code de la santé publique: in-browser demo, measured retrieval quality.">
+<title>RAG Légifrance</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="theme-init.js"></script>
+</head>
+<body>
+<header class="bar">
+  <strong>RAG Légifrance</strong>
+  <nav>
+    <a href="https://github.com/Steven-Moire/rag-legifrance-sante" data-i18n="code">Code</a>
+    <a href="https://steven-moire.github.io/portfolio_moire_steven/" data-i18n="portfolio">Portfolio</a>
+    <button id="lang" type="button" aria-label="Language">EN</button>
+    <button id="theme" type="button" aria-label="Theme">☾</button>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <h1 data-i18n="title"></h1>
+    <p class="lead" data-i18n="tagline"></p>
+    <p class="badge" data-i18n="badge"></p>
+  </section>
+
+  <section id="demo">
+    <h2 data-i18n="demo_h"></h2>
+    <p data-i18n="demo_intro"></p>
+    <form id="form">
+      <div class="row">
+        <input id="q" type="text" autocomplete="off" maxlength="300" aria-label="Question">
+        <button id="go" type="submit" class="primary" data-i18n="go"></button>
+      </div>
+      <fieldset>
+        <legend data-i18n="mode"></legend>
+        <label><input type="radio" name="mode" value="kw"> <span data-i18n="m_kw"></span></label>
+        <label><input type="radio" name="mode" value="sem"> <span data-i18n="m_sem"></span></label>
+        <label><input type="radio" name="mode" value="hyb" checked> <span data-i18n="m_hyb"></span></label>
+      </fieldset>
+      <p class="small" data-i18n="m_note"></p>
+    </form>
+    <p class="small"><span data-i18n="examples"></span> :</p>
+    <div id="examples" class="chips"></div>
+    <p id="status" class="small" role="status"></p>
+    <div id="results" aria-live="polite"></div>
+    <p class="small" data-i18n="gen_note"></p>
+  </section>
+
+  <section>
+    <h2 data-i18n="res_h"></h2>
+    <p data-i18n="res_intro"></p>
+    <div class="scroll"><table>
+      <thead><tr><th data-i18n="th_mode"></th><th>recall@1</th><th>recall@3</th><th>recall@5</th><th>MRR</th></tr></thead>
+      <tbody id="evalbody"></tbody>
+    </table></div>
+    <p class="small" data-i18n="res_note"></p>
+  </section>
+
+  <section><h2 data-i18n="how_h"></h2><ul id="how"></ul></section>
+  <section><h2 data-i18n="lim_h"></h2><ul id="lim"></ul></section>
+</main>
+<footer><p class="small" data-i18n="footer"></p></footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>
